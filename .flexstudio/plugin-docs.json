@@ -1,7 +1,7 @@
 {
   "sourceRepo": "FlexStudioDocumentation",
   "sourcePath": "docs/zh/sdk/plugin-development",
-  "sourceCommit": "e9b66315eb1ddd451b54b97dc7ed047ed46035c7-dirty",
+  "sourceCommit": "700fc34ab472e71fb44f075654b7dd4b98ca6947-dirty",
   "docsLanguage": "zh-CN",
   "generatedBy": "scripts/sync-plugin-skill-docs.mjs",
   "files": [

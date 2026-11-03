@@ -912,7 +912,7 @@ await this.hostApi.device.showSnackbarMessage(event.payload.serialNumber, {
 
 ### 指示灯与宿主绘制
 
-`hostApi.unit.setFunction(...)` 改变 plugin `cycled` Unit 当前函数时，已声明的 `indicator.onFunctionIds` 控制宿主指示灯。按钮组使用共享原生 Button 指示灯，由确认的选中状态驱动；插件无需额外更新外观来画灯。
+`hostApi.unit.setFunction(...)` 改变 plugin `cycled` 的当前函数后，设备切换对应 appearance，并绘制其中保存的 Indicator Element。按钮组状态与 Composite Button 的确认状态驱动绑定到该按钮的独立 Indicator；插件不需要另一条画灯或同步颜色的接口。
 
 ### button-group 状态更新
 

@@ -27,7 +27,7 @@ Use this map when bundled docs are not enough or when exact implementation behav
 - `packages/runtime/src/mount-flex-page.ts`: frontend page mounting.
 - `packages/runtime/src/plugin-i18n.ts`: framework-neutral plugin i18n locale fallback and interpolation helpers.
 - `packages/runtime/src/vue-i18n.ts`: Vue `usePluginI18n` adapter.
-- `packages/runtime/src/plugin-definitions-validate.ts`: definition validation (including `indicator.onFunctionIds`).
+- `packages/runtime/src/plugin-definitions-validate.ts`: definition validation and standalone Indicator Element admission.
 - `packages/types/src/plugin-api.ts`: `convertUnit`, `setUnit`/`setUnitData` write contract, `PluginLayoutContext.deviceModel`.
 
 ## Composite Contract Owners
@@ -68,7 +68,7 @@ Use this map when bundled docs are not enough or when exact implementation behav
 - `src/common/plugin-unit-template-v1.ts`: plugin type templates and declared layouts.
 - `src/common/plugin-unit-authoring-v1.ts`: host-owned normalization/validation of editor writes and Unit conversion.
 - `src/renderer/plugin/plugin-bridge.ts`: `set-unit`, `set-unit-data`, `convert-unit` handling and error replies.
-- `src/common/unit-indicator.ts`: indicator colors and placement shared by button groups and cycled Units.
+- `src/common/indicator-element-v1.ts`: standalone Indicator creation, placement and confirmed-state color resolution.
 - `src/renderer/components/device-panel/flex/common/unit-editor/common/`: the common Unit settings group (`UnitCommonSettings`, `UnitSettingRow`).
 - `src/main/plugin/dependency-state-registry.ts`: direct-dependency retained state, replay, ACK queue, resync, rate limits, and Provider lifecycle.
 - `src/main/plugin/renderer-state-registry.ts`: same-plugin renderer retained state, replay, ACK queue, resync, payload limits, and session cleanup.

@@ -139,7 +139,7 @@ async function openSettings() {
 | `pluginUUID` | 当前插件 UUID。 |
 | `unitData` | 当前 Unit 数据。配置页为空对象。 |
 | `setUnitData(data)` | 更新当前 Unit 数据。 |
-| `convertUnit({ unitId, data?, appearance?, icon? })` | 把当前 Unit 转换为**同一插件**的另一个 Unit 定义（`unitId` 是插件自己的 `plugin.unitId`，不是 `typeId`）。宿主用目标定义的模板构建新 Unit，保留 `uuid`、几何、父级和名称；`data` 合并到模板默认数据之上；`appearance`、`icon` 若提供则替换模板的外观和图标；转换与绑定是一次原子提交。目标不属于本插件或 `unitId` 未知时 Promise 被拒绝。见 ADR 0026。 |
+| `convertUnit({ unitId, data?, elements?, appearance?, icon? })` | 把当前 Unit 转换为**同一插件**的另一个 Unit 定义（`unitId` 是插件自己的 `plugin.unitId`，不是 `typeId`）。宿主用目标定义的模板构建新 Unit，保留 `uuid`、几何、父级和名称；`data` 合并到模板默认数据之上；`elements` 与 `appearance` 必须成对提供，分别替换共享 Element 定义和完整状态值；`icon` 若提供则替换图标；转换与绑定是一次原子提交。目标不属于本插件或 `unitId` 未知时 Promise 被拒绝。见 ADR 0026。 |
 | `backendRpc(method, params)` | 调用插件后端注册的 RPC。 |
 | `subscribeRendererState(channel, handler, options)` | 订阅同插件后端的 retained Renderer State Channel。 |
 | `showSnackbarMessage(options)` | 在 FlexStudio 主 UI 中显示 snackbar。 |
@@ -168,6 +168,8 @@ async function openSettings() {
 
 ## 转换 Unit：`convertUnit`
 
+外观替换使用当前保存契约：`elements` 是唯一结构与几何，`appearance` 是包含 `stateId/background/elementValues` 的完整状态数组。两者需成对提供，非法内容在提交前整体拒绝。
+
 `convertUnit` 把当前 Unit 转换为**同一插件**的另一个 Unit 定义，典型用法是库里只放一个“Control”占位，用户选好设备和控件后由插件决定实际的原生类型（开关、滑块、选项、数值、文本、图表）。
 
 ```ts
@@ -189,6 +191,15 @@ await convertUnit({
 宿主用目标定义的模板构建新 Unit，保留 `uuid`、几何、所在位置（父级）和用户已改的名称。当前 Unit 不属于调用方插件、编辑上下文没有可转换的 Unit，或结果不是合法 Unit 时，请求被拒绝。**不要**用 `setUnit` 改写 `typeId` / `plugin` 来代替转换。
 
 转换后宿主会按新类型重新挂载编辑器，所以同一个编辑器组件应当注册给所有可能成为转换结果的类型。目标类型所需的原生配置（滑块范围、数值标签格式、按钮选项）必须随 `data` 一起提供；缺失时会被上面的格式规则拒绝。
+
+## 功能编辑器的数据范围
+
+提供功能编辑器的 Unit 定义必须声明 `functionEditorScope: 'unit' | 'selected-function'`。宿主从已注册的编辑器定义读取该值，并通过 `BridgeContext.functionEditorScope` 和 `useFlexBridge().functionEditorScope` 提供给前端。它不由当前 Unit 的原生类型决定。
+
+- `unit`：`getUnitData`、`setUnitData` 和 `unit-data-updated` 都对应完整 `unit.data`，包括 `cycled` 和 `button-group`。允许通过 `setUnit` 保存完整 Unit，通过 `convertUnit` 转换为同一插件的其他定义。`getSelectedFunctionContext` 返回 null。
+- `selected-function`：上述数据接口只对应当前选中功能的数据；`getSelectedFunctionContext`、`setSelectedFunctionData` 和 `selected-function-changed` 使用同一选择。按钮组保存在功能的 `pluginData`，其他功能保存在 `data`。没有选中功能或选择已变化时写入被拒绝。不能替换或转换完整 Unit。
+
+`setSelectedFunctionData` 只适用于 `selected-function`。所有成功写入都通过宿主同一个工程命令入口提交并支持撤销、重做；提交失败保留原 Unit。插件不能通过请求字段改变宿主声明的范围。
 
 ## 布局上下文：按设备区分外观
 
@@ -577,7 +588,7 @@ interface PluginSelectedFunctionContext {
 }
 ```
 
-`unitData` 在 plugin `cycled` function editor 中会指向当前选中函数的 `data`；在 plugin `button-group` function editor 中会指向当前选中按钮的 `pluginData`。保存时应调用：
+声明 `functionEditorScope: 'selected-function'` 后，`unitData` 在 `cycled` 编辑器中指向选中函数的 `data`，在 `button-group` 编辑器中指向选中按钮的 `pluginData`。声明 `unit` 的编辑器始终读取完整 `unit.data`。逐功能保存时调用：
 
 ```ts
 await setSelectedFunctionData(

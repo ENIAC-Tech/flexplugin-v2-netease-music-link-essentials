@@ -72,7 +72,7 @@
 
 - Unit 的通用设置（长按激活、容器保持打开、文件夹点击后返回等）由宿主放在功能编辑区最下方的**同一个分组**里，行样式为“标签 + `?` 帮助 + 靠右 `v-switch`”。插件的功能编辑器只放自己业务的设置，不要重复渲染这些开关，也不要为了对齐而另写一套同样的行。
 - 如果插件自己的设置也是开关，沿用同样的行结构：左侧标签、`PreferenceHelpTooltip` 风格的 `?` 帮助、右侧开关，说明文字放在 tooltip 里，不用常驻小字。
-- 按钮组每个按钮有宿主绘制的指示灯线（绿色=激活，暗色=关闭），`cycled` 可通过定义里的 `indicator.onFunctionIds` 启用同样的指示灯。不要在外观里自己画指示线、用填充色表达选中，或设置它的颜色。
+- 状态指示灯统一使用独立 `indicator` Element，允许在 Advanced 添加、删除、移动、缩放和修改状态颜色。内置及插件 Cycled 使用当前 appearance 的颜色；Composite 和按钮组绑定对应按钮的确认状态。不得再叠加控件内部指示灯。
 - 设备排版在 Unit 的 `layouts.default` 和 `layouts.devices[model]` 中声明，由宿主在添加和跨设备 Page 转换时选择，未匹配型号使用 default；详细规则见 [Unit 定义](./unit-definitions.md#layouts：unit-自有设备布局)。插件自行生成子 Unit 时，用 SDK `selectUnitDeviceLayoutV1` 和 `getLayoutContext().deviceModel` 选择同一份声明，不要从网格形状推断型号。Flow2Pro 与 Flexbar 都是单行网格，不要设计需要多行才能放下的默认布局。
 
 ## 运行时 Unit 视图
@@ -135,6 +135,6 @@
 
 Composite 复用宿主画布、平铺图层和属性面板。右侧 Button 区块集中展示布局、受限字体／字号、模式／状态和该 Button 的业务配置；不要另开按钮编辑弹窗或用多个 Unit 模拟一张组合面板。基础外观只保留背景，元素字段在高级编辑器中修改。
 
-Button 支持 title-only/icon-only/icon-left/icon-top/none；none 用于透明独立热区。按钮组只提供前四种，整组共享原生外观，每按钮只编辑名称、MDI 图标与业务数据。它们的确认状态由平台指示灯表达，不另画选中线。Composite 只提供 Unit 级 tap；key Button 自己可配置长按与连发。
+Button 支持 title-only/icon-only/icon-left/icon-top/none；none 用于透明独立热区。按钮组只提供前四种，整组共享原生外观，每按钮只编辑名称、MDI 图标与业务数据。它们的确认状态由保存在 appearance 中的独立 Indicator Element 表达；图层可单独编辑，删除后不自动恢复。Composite 只提供 Unit 级 tap；key Button 自己可配置长按与连发。
 
 字体和档位来自公共准入契约。布局退化提示采用 compact 警示，明确被隐藏／裁切的内容，并提供重算档位动作；动作是一笔草稿修改。切换局部状态预览不执行插件业务、不写 Project 历史。普通 Theme 与样式复制／粘贴不改变 Composite 或按钮组。

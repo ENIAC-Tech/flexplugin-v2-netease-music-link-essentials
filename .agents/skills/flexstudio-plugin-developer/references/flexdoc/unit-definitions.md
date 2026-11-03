@@ -2,6 +2,14 @@
 
 插件的 Library 和 Unit 不写在 `manifest.json` 中，而是在插件后端运行时注册。FlexStudio 会把这些定义合并到资源面板和 Unit 创建流程中。
 
+## 保存的 Unit Element 契约
+
+所有单状态和多状态 Unit 保存一套 `elements`。每个定义包含 `uuid`、`typeId`、`config`、`geometry`、可选 `name` / `identifier`，以及绑定、交互等共享 `sharedData`。`appearance[]` 的每项只保存稳定 `stateId`、完整 `background` 和按 Element UUID 索引的完整 `elementValues`，每个值为 `{ style, data }`。所有状态的值键集合必须与共享 Element 集合一致。
+
+状态 `data` 按类型划分：text 允许 text；icon 允许图标值和 emoji 字段；image 允许 value；button 允许 icon/title；panel-session 允许 itemTitle。其他数据保存在 `sharedData`。状态值不支持身份、类型、几何或增删指令。背景、背景图片、图片填充和位置、边框及圆角保留各状态独立设置。
+
+SDK 导出 `createUnitAppearanceModelV1` 用于从显式生成的完整外观创建当前模型，结构或几何不一致时直接拒绝；`resolveUnitAppearanceV1` / `resolveUnitAppearancesV1` 返回只用于编辑草稿或渲染的派生 `{ background, elements }`，不得将它写回保存数据。完整写入不接受旧的状态内 elements 数组，也不自动迁移。
+
 ## Payload 结构
 
 ```ts
@@ -44,6 +52,7 @@ export default class DemoPlugin extends FlexPluginBase {
             devices: { FlexbarV2: { preferredSize: { width: 2, height: 1 } } },
           },
           hasFunctionEditor: true,
+          functionEditorScope: 'unit',
           hasAppearanceEditor: false,
           defaultData: {
             action: 'open-url',
@@ -119,6 +128,7 @@ interface PluginUnitDefinitionRuntime {
   defaultActivation?: PluginUnitDefaultActivationConfig
   icon?: string
   hasFunctionEditor?: boolean
+  functionEditorScope?: 'unit' | 'selected-function'
   hasAppearanceEditor?: boolean
   hasView?: boolean
   layouts: PluginUnitLayoutsV1
@@ -143,19 +153,18 @@ interface PluginUnitDefinitionRuntime {
 | `interactionMode` | Unit 的宿主交互模式：`click`、`continuous` 或 `display`。 |
 | `defaultActivation` | 新建 click-capable Unit 的默认激活方式；用户之后仍可在宿主中覆盖。 |
 | `icon` | 可选图标。 |
-| `hasFunctionEditor` | 是否提供功能编辑器页面。 |
+| `hasFunctionEditor` | 是否提供功能编辑器页面。为 true 时必须声明 `functionEditorScope`。 |
+| `functionEditorScope` | `unit` 编辑完整 Unit；`selected-function` 仅编辑选中功能的数据。范围与 `plugin.type` 无关。 |
 | `hasAppearanceEditor` | 是否提供外观编辑器页面。 |
 | `hasView` | 是否提供运行视图 iframe。 |
 | `visibleInLibrary` | 默认 `true`。设为 `false` 时只从库中隐藏，定义仍然被解析：已有项目里的该类型 Unit 继续加载、编辑，并可作为 `convertUnit` 的目标。用于淘汰库入口而不破坏旧项目。 |
 | `layouts` | 必填默认布局和可选的精确设备型号布局，见下文。 |
 | `functions` | `cycled` Unit 的固定函数列表。 |
-| `indicator` | 仅 `cycled`：可选的指示灯，见下文。 |
 | `slider` | `slider` Unit 的数值范围、步进和显示格式。 |
 | `valueLabel` | `value-label` Unit 的 format/custom 模式配置。 |
 | `label` | `label` Unit 的设备端 TTF 字体配置。 |
 | `buttonGroup` | `button-group` Unit 的按钮列表、选择模式、默认激活项和共享原生外观。 |
-| `indicator` | 仅 `cycled`：可选 `onFunctionIds` 指示灯，见下文。 |
-| `composite` | 平铺的原生 Text/Icon/Image/Button 模板、能力要求和 Button 配置声明。 |
+| `composite` | 平铺的原生 Text/Icon/Image/Button/Indicator 模板、能力要求和 Button 配置声明。 |
 | `defaultData` | 创建 Unit 实例时的默认数据。 |
 | `platforms` | Unit 支持的平台，使用 `win32`、`darwin`、`linux`。 |
 | `libraryUUID` | Unit 所属 Library。省略时使用 payload 中第一个 Library。 |
@@ -181,6 +190,7 @@ interface PluginUnitDefaultActivationConfig {
   categoryId: 'streaming',
   icon: 'mdi-advertisements',
   hasFunctionEditor: true,
+          functionEditorScope: 'unit',
   hasAppearanceEditor: false,
   hasView: false,
   visibleInLibrary: true,
@@ -262,6 +272,7 @@ this.createUnitTemplate({
   name: 'Open URL',
   categoryId: 'actions',
   hasFunctionEditor: true,
+          functionEditorScope: 'unit',
   hasAppearanceEditor: true,
 })
 ```
@@ -290,6 +301,7 @@ this.createUnitTemplate({
     unitId: '@acme/demo-plugin/weather-card',
   },
   hasFunctionEditor: true,
+          functionEditorScope: 'unit',
   hasView: true,
 })
 ```
@@ -325,6 +337,7 @@ this.createUnitTemplate({
     unitId: '@acme/demo-plugin/canvas-clock',
   },
   hasFunctionEditor: true,
+          functionEditorScope: 'unit',
 })
 ```
 
@@ -334,7 +347,7 @@ this.createUnitTemplate({
 
 - **通用设置组**：长按激活（`defaultActivation` / “启用长按激活”）、容器的“点击控件后保持打开”、文件夹的“点击后返回”等宿主通用设置，统一显示在 Unit 功能编辑区最下方的同一个分组里，行样式一致（标签、“?”帮助、靠右的开关）。插件编辑器不要再渲染这些开关或另做一个同名设置。
 - **写入规范化与校验**：见 `frontend-bridge.md` 的“Unit 写入规则”。其中 `value-label` 的 `valueLabel`（`format` 必须恰好包含一个 `%[0][w][.d]f`，字面百分号写成 `%%`）和 `slider.format` 在编辑时就会被校验；`format` 模式的数值标签和滑块必须带上这些配置。
-- **指示灯**：按钮组的指示灯由宿主绘制；`cycled` 的指示灯通过上面的 `indicator` 选择启用。
+- **指示灯**：使用独立的 `indicator` Element，保存在 Unit 的 `elements`，可在 Advanced 中添加、删除和编辑。
 
 ## 校验规则
 
@@ -420,7 +433,7 @@ interface PluginUnitDefinitionCycledFunction {
   functionId: string
   name?: string
   data?: Record<string, any>
-  appearanceOverride?: PluginAppearanceOverride
+  appearanceOverride?: PluginStateAppearanceOverride
 }
 
 interface PluginUnitDefinitionSliderConfig {
@@ -444,6 +457,7 @@ interface PluginButtonGroupDefinition {
   selectionMode?: 'single' | 'multiple'
   mandatory?: boolean
   displayMode?: 'title-only' | 'icon-only' | 'icon-left' | 'icon-top'
+  showHeader?: boolean
   defaultActiveButtonIds?: string[]
   background?: BackgroundStyle
   foregroundColor?: string
@@ -484,14 +498,14 @@ layouts: {
 每份布局支持：
 
 - `appearance?: PluginAppearanceOverride`：复用原生外观覆盖类型。按 `identifier` 匹配现有元素；新增槽位必须提供完整 Element。跨设备使用相同标识，避免按数组位置或标题匹配。Chart 每份布局都必须提供完整外观。
-- `buttonGroup?: { displayMode?, fontSize?, iconSize? }`：仅 Button Group，按钮列表、业务数据和状态仍放在顶层 `buttonGroup`。
+- `buttonGroup?: { displayMode?, fontSize?, iconSize?, showHeader? }`：仅 Button Group，按钮列表、业务数据和状态仍放在顶层 `buttonGroup`。
 - `presentation?: Record<string, unknown>`：仅 Custom/Canvas，写入已有 Unit data，供插件现有绘制接口消费。只声明排版字段，实体绑定等业务字段放在 `defaultData`。
 
 Composite 的共享 `composite.appearance` 定义功能槽位及 Button 内容；每份布局通过 `appearance` 修改对应槽位的 geometry、字号、图标档位和 `data.layout`。省略的 Button 字号由宿主现有像素尺寸初始化规则计算，显式档位不会被覆盖。Panel 仍由平台生成内部排版，只声明首选占位。
 
 新建、库预览和跨设备 Page 转换共用布局选择。新建使用完整目标外观；转换只调整现有匹配元素的排版和外部尺寸，保留 UUID、动作、配置、状态数、文字、颜色和额外元素，不恢复已删除的可选元素。目标设备没有预设时使用 default；插件定义缺失时保留内部外观，使用通用几何适配。
 
-`cycled.functions[].appearanceOverride` 仍用于各状态的内容和样式。宿主在构建状态外观后统一应用所选设备排版。`value-label` 和 `label` 的 primary text / primary icon 仍是设备端运行时元素。
+`cycled.functions[].appearanceOverride` 只接受 `background` 与按已声明 Element identifier 索引的 `elementValues`。每个值只包含 `style` 和该类型允许的显示 `data`，不得包含身份、类型、几何或交互绑定。共享 Element 只在 `layouts` 中声明一次，所选设备排版只应用一次。`value-label` 和 `label` 的 primary text / primary icon 仍是设备端运行时元素。
 
 ### cycled
 
@@ -510,15 +524,14 @@ this.createUnitTemplate({
     unitId: '@acme/media/playback',
   },
   hasFunctionEditor: true,
+          functionEditorScope: 'unit',
   functions: [
     {
       functionId: 'play',
       name: 'Play',
       data: { command: 'play' },
       appearanceOverride: {
-        elements: [
-          { identifier: 'primary-text', data: { text: 'Play' } },
-        ],
+        elementValues: { 'primary-text': { data: { text: 'Play' } } },
       },
     },
     {
@@ -526,9 +539,7 @@ this.createUnitTemplate({
       name: 'Pause',
       data: { command: 'pause' },
       appearanceOverride: {
-        elements: [
-          { identifier: 'primary-text', data: { text: 'Pause' } },
-        ],
+        elementValues: { 'primary-text': { data: { text: 'Pause' } } },
       },
     },
   ],
@@ -546,13 +557,25 @@ this.createUnitTemplate({
 
 设备点击 plugin `cycled` Unit 时，宿主不会自行切换状态。插件业务处理成功后调用 `hostApi.unit.setFunction(serialNumber, unitUuid, functionId)` 更新设备状态；失败时应使用通知 API 报错。
 
-#### 可选的指示灯 `indicator`
+#### 独立指示灯 Element
 
-`cycled` 定义可以声明 `indicator: { onFunctionIds: ['on'] }`，列出哪些函数表示“开”。声明后，宿主在当前状态的外观之上叠加与按钮组相同的指示灯线：当前函数在列表中时为绿色，否则为暗色；位置与按钮组相同（Flexbar 左边缘竖线，Flow2Pro 底部居中横线），预览与设备出图使用同一条渲染路径。要求：
+指示灯是 Unit 的 `elements` 中的正式 Element，拥有自己的 `uuid`、`config` 和百分比 `geometry`。Advanced 可单独添加、删除、移动和缩放；圆角由短边的一半确定，`rotate` 为 0。插件不再声明 Unit 级指示灯，也不在 Button 数据内嵌指示灯。
 
-- `onFunctionIds` 非空、不重复，且每个 ID 必须是该 Unit `functions` 中的 `functionId`；只允许用于 `cycled`。
-- 不声明时 Unit 的渲染与之前完全一致，内置 Cycled Key 也不受影响。
-- 如果某个 Unit 实例的函数里没有任何“开”函数（例如循环切换多个选项的紧凑选择器），宿主不绘制指示灯，避免出现一直暗着的误导。
+```ts
+{
+  typeId: 'indicator', uuid: 'power-indicator',
+  config: { visible: true, removable: true },
+  geometry: { x: 35, y: 90, width: 30, height: 3, rotate: 0 },
+  style: { color: '#4a4d52' },
+  data: {}
+}
+```
+
+内置 Cycled Key 与插件 `cycled` 都沿用每个状态的 appearance：编辑当前状态中指示灯的 `style.color`，切换状态时随整个外观切换，无需额外状态映射。
+
+Composite 或按钮组可以声明 `data.binding: { buttonId, colors: [{ stateId, color }] }`。Composite 的 `buttonId` 引用同一 Unit 中 Button Element 的 UUID；按钮组引用其功能项的 `buttonId`，使用 `on` / `off` 状态。颜色只读取已确认状态，未匹配时显示 `style.color`。指示灯不发送命令，也不建立额外的数据订阅。
+
+默认创建可生成指示灯，保存后位置、颜色和存在性归项目所有。删除指示灯后，渲染或状态更新不得重新生成；删除被引用按钮时在同一可撤销操作中删除关联指示灯。复制时同步重映射按钮引用。预览和设备端均渲染这一份 Element；设备投影保留原生指示灯，不将它烘焙进背景图。
 
 ### button-group
 
@@ -563,6 +586,7 @@ const inputSourceUnit = {
   unitId: 'source', typeId: '@acme/media/source', name: 'Input Source', categoryId: 'media',
   plugin: { type: 'button-group', pluginUUID: '@acme/media', pluginVersion: '1.0.0', unitId: 'source' },
   hasFunctionEditor: true,
+          functionEditorScope: 'unit',
   buttonGroup: {
     presentationVersion: 1,
     selectionMode: 'single', mandatory: true, displayMode: 'icon-left',
@@ -580,14 +604,15 @@ const inputSourceUnit = {
 - `presentationVersion: 1` 必填；至少两个按钮，`buttonId` 非空、唯一且无首尾空白。
 - `selectionMode` 默认为 `single`，也可用 `multiple`。`mandatory` 默认为 `true`；未指定默认项时选第一个按钮。显式默认项必须存在；单选最多一个，mandatory 不接受空列表。
 - `displayMode` 默认为 `icon-left`。四个值分别是 `title-only`、`icon-only`、`icon-left`、`icon-top`，与 Composite Button 的布局相同。
+- `showHeader: true` 在左上方显示 Unit 自身的图标和名称，下方排列选项。标题栏高 28px，图标 20px、文字 18px，长标题单行省略；标题栏不响应触摸。省略或设为 `false` 时选项占满区域。可在 `layouts.default.buttonGroup` 和设备布局中声明，Page 转换跟随目标布局；不要另存一份标题或图标。
 - `background` 支持完整背景、边框和圆角；`foregroundColor`、设备字体及字号档位全组共享。可用字体和档位见下方 Composite 约束。未指定字号时只在放入实际设备尺寸后初始化一次；拖动尺寸不会自动改写已保存字号。
-- 激活值由宿主统一指示灯表示，手指按压反馈和业务选择状态相互独立。组根部不叠加整 Unit 按压／长按反馈。
+- 激活值由独立 Indicator Element 读取按钮的确认状态表示，手指按压反馈和业务选择状态相互独立。组根部不叠加整 Unit 按压／长按反馈。
 - 顶层及逐按钮均无 `appearanceOverride`，没有逐按钮 appearance 数组，也不提供 `hasView` 或 `hasAppearanceEditor`。宿主编辑器拥有共享外观；名称／图标在按钮列表编辑，业务配置通过所选按钮的 `pluginData` 编辑。
 - 按钮名称可本地化；图标使用已支持的 `builtin:icon:<mdi-name>`，不接受任意图片或 emoji。
 
 运行时仍使用 `getButtonGroupState(serialNumber, unitUuid)`、`setButtonGroupState(serialNumber, unitUuid, activeButtonIds)` 和 `changed` 事件。复用原生 Button 绘制不会把按钮组改成 Composite，也不会改变它的即时选择行为；详情见 [Host API](./host-api-reference.md#button-group-状态更新)。
 
-按钮组的每个按钮都有一条“指示灯”线（位置与 Agent 面板功能按钮相同，来自宿主唯一的几何来源：Flexbar 左边缘竖线，Flow2Pro 底部居中横线）。按钮处于激活状态时为绿色，关闭时为低对比度暗色；按钮表面保持统一，选中状态只由指示灯表达。颜色是宿主固定的一对常量，插件不设置，也不要在 `appearance` 里再画一条线或用填充色表示选中。预览与设备出图使用同一个宿主视图。
+按钮组创建时生成绑定对应按钮的独立 Indicator Element，保存在 Unit 的共享 elements 中。默认关闭为暗色、开启为绿色；用户可在 Advanced 编辑颜色、位置、尺寸或删除。按钮表面保持不变，选中状态由指示灯表达；不保留自动叠加或 Button 内嵌指示灯。
 
 ### slider
 
@@ -714,9 +739,9 @@ this.createUnitTemplate({
 
 ## composite：平铺原生复合 Unit
 
-一个 Composite Unit 在同一外观中平铺 `text`、`icon`、`image`、`button` 元素。它适合一个业务对象的组合控制，例如空调的温度、加减键、电源和模式；元素顺序同时决定绘制层次。只有 Button 接收元素事件，装饰元素不截获点击；Button 以外的区域仍可触发 Unit 自身的 tap。
+一个 Composite Unit 在同一外观中平铺 `text`、`icon`、`image`、`button`、`indicator` 元素。它适合一个业务对象的组合控制，例如空调的温度、加减键、电源和模式；元素顺序同时决定绘制层次。只有 Button 接收元素事件，装饰元素不截获点击；Button 以外的区域仍可触发 Unit 自身的 tap。
 
-定义使用 `plugin.type: 'composite'` 和 `composite: { requires: { host: 1, device: 1 }, appearance, buttonConfigs? }`。宿主／固件必须支持 Composite v1，能力不足明确拒绝；插件不提供 iframe 运行视图或第二份画布。保存实例使用既有 `appearance[0].elements`，不保存嵌套容器或运行时 overlay。
+定义使用 `plugin.type: 'composite'` 和 `composite: { requires: { host: 1, device: 1 }, appearance, buttonConfigs? }`。宿主／固件必须支持 Composite v1，能力不足明确拒绝；插件不提供 iframe 运行视图或第二份画布。保存实例使用 Unit 的共享 `elements` 与各状态 `elementValues`，不保存嵌套容器或运行时 overlay。
 
 ### 空调模板
 
@@ -743,12 +768,14 @@ const climateUnit = {
         data: { text: '24' } },
       keyButton('decrease', 'builtin:icon:minus', 0),
       keyButton('increase', 'builtin:icon:plus', 80),
-      { typeId: 'button', identifier: 'power', config: { removable: false, visible: true, enabled: true },
+      { typeId: 'button', uuid: 'power-button', identifier: 'power', config: { removable: false, visible: true, enabled: true },
         geometry: { x: 0, y: 50, width: 50, height: 50, rotate: 0 }, style: nativeButtonStyle,
         data: { layout: 'icon-left', icon: 'builtin:icon:power', title: { default: 'Power', translations: { zh: '电源' } },
           interaction: { mode: 'toggle' }, initialStateId: 'off',
-          states: [{ stateId: 'off', overrides: {} }, { stateId: 'on', overrides: { foregroundColor: '#66bb6a' } }],
-          indicator: { litStateIds: ['on'] } } },
+          states: [{ stateId: 'off', overrides: {} }, { stateId: 'on', overrides: {} }] } },
+      { typeId: 'indicator', uuid: 'power-indicator', config: { removable: true, visible: true },
+        geometry: { x: 15, y: 94, width: 20, height: 3, rotate: 0 }, style: { color: '#4a4d52' },
+        data: { binding: { buttonId: 'power-button', colors: [{ stateId: 'on', color: '#66bb6a' }] } } },
       { typeId: 'button', identifier: 'mode', config: { removable: false, visible: true, enabled: true },
         geometry: { x: 50, y: 50, width: 50, height: 50, rotate: 0 }, style: nativeButtonStyle,
         data: { layout: 'icon-top', icon: 'builtin:icon:fan', title: 'Mode', interaction: { mode: 'cycled' }, initialStateId: 'auto',
@@ -801,7 +828,7 @@ const resources: CompositeTemplateResourcesV1 = {
 
 ### 状态和配置
 
-`key` 没有业务状态，可配置 `interaction.longPress: { thresholdMs }` 和 `repeat: { delayMs, intervalMs }`。长按或连发已触发时，释放不再产生 activate。`toggle` 必须有两个状态，`cycled` 至少两个；两者不接受长按／连发。状态项由稳定 `stateId`、可选 `label` 和 `overrides` 组成，覆盖仅含 `icon`、`title`、`foregroundColor`、`background`。`initialStateId` 和 `indicator.litStateIds` 都必须引用已有状态。
+`key` 没有业务状态，可配置 `interaction.longPress: { thresholdMs }` 和 `repeat: { delayMs, intervalMs }`。长按或连发已触发时，释放不再产生 activate。`toggle` 必须有两个状态，`cycled` 至少两个；两者不接受长按／连发。状态项由稳定 `stateId`、可选 `label` 和 `overrides` 组成，覆盖仅含 `icon`、`title`、`foregroundColor`、`background`。`initialStateId` 必须引用已有状态；独立 Indicator 的 `data.binding.colors` 引用目标 Button 的状态。
 
 toggle／cycled 激活先发出带 `requestId` 和目标 `stateId` 的 activate，保留最后确认值并进入 pending。插件完成业务请求后用 `setState` 确认真实状态，或报告 failed；设备不以乐观切换冒充业务成功。pending 期间不接收新的业务请求，过期确认不能清掉较新的请求。按压反馈、pending 提示、确认状态和离线提示分别表达不同事实。
 
@@ -822,6 +849,7 @@ this.createUnitTemplate({
     pluginVersion: this.pluginVersion, unitId: 'monitor' },
   panel: { staleAfterMs: 30000, sessionCatalogMethod: 'listSessions' },
   hasFunctionEditor: true,
+          functionEditorScope: 'unit',
 })
 // 注册普通 renderer RPC；平台负责选择控件和持久化。
 this.registerRendererRpc('listSessions', (query: string, selectedIds: string[]) => ({
