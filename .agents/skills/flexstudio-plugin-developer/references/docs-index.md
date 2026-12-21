@@ -1,6 +1,6 @@
 # Bundled FlexStudio Plugin Docs Index
 
-Source commit: `700fc34ab472e71fb44f075654b7dd4b98ca6947-dirty`
+Source commit: `819faa88a804b67992dc7ad0bb7eb6e856fdf41f-dirty`
 Source path: `docs/zh/sdk/plugin-development`
 
 Load only the docs needed for the current task.

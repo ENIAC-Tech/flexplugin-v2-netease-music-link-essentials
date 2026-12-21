@@ -31,7 +31,7 @@ my-plugin/
 │  ├─ en.json
 │  └─ zh.json
 ├─ assets/
-│  └─ icon.png
+│  └─ icon.svg
 ├─ .marketplace/
 │  ├─ README.en.md
 │  └─ README.zh.md
@@ -54,6 +54,7 @@ dist/
 │  └─ config-page.html
 ├─ locales/
 └─ assets/
+   └─ icon.svg
 ```
 
 打包后通常生成：
@@ -133,6 +134,8 @@ i18n.t('config.saved', { name: 'Flexbar' })
 ## assets
 
 `assets/` 存放插件图标、图片、字体或前端页面需要加载的静态资源。构建时 CLI 会把资源复制到 dist，运行时 FlexStudio 通过 `plugin-asset://` 协议提供访问。
+
+模板在 `manifest.json` 中用 `"icon": "assets/icon.svg"` 指定[插件图标](./manifest.md#插件图标)。替换这个文件即可改变设置列表里的图标。使用 PNG 时同步修改路径，使用内置 MDI 时可以删除示例 SVG。
 
 ## .marketplace
 

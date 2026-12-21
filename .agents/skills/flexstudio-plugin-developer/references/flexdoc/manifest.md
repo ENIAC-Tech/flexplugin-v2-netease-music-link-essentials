@@ -22,6 +22,7 @@
   "schemaVersion": "1.0",
   "uuid": "@acme/demo-plugin",
   "name": "Demo Plugin",
+  "icon": "assets/icon.svg",
   "repo": "https://github.com/acme/demo-plugin",
   "description": "Example plugin for FlexStudio.",
   "author": {
@@ -72,6 +73,7 @@ Renderer State Channel 同样不新增 manifest 字段或 permission enum。Prov
 | `schemaVersion` | `'1.0'` | 是 | manifest schema 版本。当前使用 `1.0`。 |
 | `uuid` | `string` | 是 | 插件唯一标识，格式为 `@username/plugin-name`。 |
 | `name` | `string` | 是 | 插件显示名称。 |
+| `icon` | `string` | 否 | 插件身份图标。使用内置 MDI 名称或 `assets/` 下的 SVG、PNG 相对路径，详见[插件图标](#插件图标)。 |
 | `repo` | `string` | 否 | 插件源代码仓库 URL。发布到市场时建议填写 GitHub 仓库地址。 |
 | `description` | `string` | 否 | 插件简短描述。 |
 | `author` | `PluginAuthor` | 否 | 插件作者信息。 |
@@ -88,6 +90,22 @@ Renderer State Channel 同样不新增 manifest 字段或 permission enum。Prov
 | `entry` | `PluginEntryPoints` | 是 | 后端和前端入口。 |
 | `defaultLocale` | `string` | 否 | 默认语言。 |
 | `supportedLocales` | `string[]` | 否 | 插件支持的语言列表。 |
+
+## 插件图标
+
+在项目根目录的 `manifest.json` 中，将 `icon` 和 `name` 放在同一级。FlexStudio 的「设置 → 插件」、已安装插件列表、插件设置弹窗和市场的卡片及详情都使用这个图标。停用插件时仍能看到它。未设置、MDI 名称不存在或图片加载失败时显示默认拼图 `mdi-puzzle`。
+
+| 想用的图标 | 写法 | 需要的文件 |
+| --- | --- | --- |
+| 模板中的 SVG | `"icon": "assets/icon.svg"` | 替换项目里的 `assets/icon.svg` |
+| 透明 PNG | `"icon": "assets/brand/icon.png"` | 提交 `assets/brand/icon.png` |
+| 宿主内置图标 | `"icon": "mdi-rocket-launch"` | 无 |
+
+建议用正方形图标，保证缩小到 18 像素后在深浅背景上仍清晰。单个文件上限为 1 MiB。SVG 使用 UTF-8，设置 `viewBox`，文字转为路径，并将所需图形放在文件内。路径使用正斜杠，大小写和文件名一致，省略 `dist/` 前缀。不支持外部网址、绝对路径、上级目录、符号链接或直接填写图片数据。
+
+在项目目录执行 `flexcli plugin-v2 validate` 和 `flexcli plugin-v2 build`。构建后检查 `dist/manifest.json` 和 `dist/assets/`，打包时 CLI 也会检查文件是否存在。发布后市场会从该版本的插件包生成图片缩略图，单独上传的市场横幅保持独立。
+
+插件图标与功能库、Unit、输入功能各自的 `icon` 独立。无需注册 Unit 或申请额外权限。
 
 ## UUID 规则
 

@@ -27,6 +27,7 @@ flexcli plugin-v2 pack --dist-dir dist
 确认：
 
 - `manifest.json` 中 `uuid` 稳定且唯一。
+- 如果设置了[插件图标](./manifest.md#插件图标)，确认所有平台的包包含同一份图片，路径和大小写与 `icon` 一致。内置 MDI 名称无需附带文件。
 - `repo` 指向 GitHub 仓库。
 - `entry` 指向构建产物路径。
 - `permissions` 只包含实际需要的权限。
@@ -34,6 +35,10 @@ flexcli plugin-v2 pack --dist-dir dist
 - 需要联网的插件已设置 `requiresNetwork: true`。
 - `.marketplace/README.{lang}.md` 已准备好。
 - GitHub Release tag 使用语义化版本，例如 `v1.2.0`，并且规范化后必须与 `package.json` 的 `version` 一致。
+
+## 插件图标与横幅
+
+市场从已验证的发布包生成最长边 128 像素的 PNG 缩略图，随版本提交图片审核。使用内置 MDI 名称时由 FlexStudio 直接显示。更新图标需要发布新版本，独立设置的横幅和 README 图片不受影响。
 
 ## Marketplace README
 

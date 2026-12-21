@@ -381,13 +381,13 @@ await this.offUnitEvent('acme.open-url', 'pressed', handler)
 
 ## Canvas Unit
 
-Canvas Unit 由后端推送 PNG 帧到宿主：
+Canvas Unit 由后端向宿主推送设备帧，默认使用 baseline RGB JPEG：
 
 ```ts
 const cleanupLoad = await this.onCanvasUnitLoad('acme.canvas-clock', async (event) => {
   const { serialNumber, uuid, pixelWidth, pixelHeight } = event
-  const pngBuffer = await renderPng(pixelWidth, pixelHeight)
-  await this.hostApi.canvas.pushFrame(serialNumber, uuid, pngBuffer)
+  const jpegBuffer = await renderJpeg(pixelWidth, pixelHeight, 75)
+  await this.hostApi.canvas.pushFrame(serialNumber, uuid, jpegBuffer)
 })
 
 const cleanupUnload = await this.onCanvasUnitUnload('acme.canvas-clock', async (event) => {
@@ -395,7 +395,7 @@ const cleanupUnload = await this.onCanvasUnitUnload('acme.canvas-clock', async (
 })
 ```
 
-`pushFrame()` 要求传入 PNG Buffer。宿主会在尺寸不一致时自动缩放，再编码为 JPEG 发送到设备。超过每个 Unit 60fps 的帧会被丢弃。
+`pushFrame()` 要求帧尺寸与加载事件的 `pixelWidth` 和 `pixelHeight` 完全一致。JPEG 建议使用质量 75 和 4:2:0 色度采样，透明内容需先合成到背景。要保留透明度，在 Unit 定义中设置 `renderFrameFormat: 'png'` 并提交单帧 PNG。PNG 每通道最多 8 位，不嵌入 ICC 配置，连同传输头须小于等于 256 KiB。宿主验证格式和尺寸后原样转发。每个 Unit 的上限为 60 fps，超出时丢帧。临时传输失败可在下一帧重试。
 
 当 `pushFrame()` 抛出 Canvas 终止类错误时，应停止对应 Unit 的渲染循环。SDK 提供：
 
@@ -521,7 +521,9 @@ await this.setPanelModel(serialNumber, unitUuid, buildPanelModel({
 await this.setUnitState(serialNumber, labelUuid, 'idle')
 ```
 
-onPanelEvent 复用 onUnitEvent(typeId, 'panel')，验证并解包设备 payload，卸载时由 SDK 清理。事件为 select {item: string|null}、action {item,page,action,token}、longPress {item,area:'card'|'info'}，并含 uuid/typeId/serialNumber。Host 主题为 device.plugin.unit-panel，不让设备提供可信插件身份。
+`onPanelEvent` 复用 `onUnitEvent(typeId, 'panel')`，验证并解包设备 payload，卸载时由 SDK 清理。事件包括 `browse {offset}`、`select {item}`、`action {item,page,action,token}`、`longPress {item,area}` 和横向拖动松手时的 `dragEnd`，均含 `uuid`、`typeId` 和 `serialNumber`。宿主主题为 `device.plugin.unit-panel`，插件归属取自已加载的 Unit。
+
+`PanelModel.followPriority` 可控制设备概览是否跟随优先顺序。`true` 开启跟随，`false` 保持用户的浏览位置，省略时沿用通用 Panel 行为。声明该字段的面板在概览拖动结束后会发出 `dragEnd`。插件可用此事件暂停跟随，为手动浏览留出时间。
 
 插件按当前内存中的业务状态处理动作。请求已消失或事件对应的条目/页面/动作失效时回复 expired；超时无法确定结果时回复 unknown，不自动重试。多设备操作需要共享同一个业务请求去重状态。原生界面不把快捷回复正文传回插件，只发动作 ID。
 

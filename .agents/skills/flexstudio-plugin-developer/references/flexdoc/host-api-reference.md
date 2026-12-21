@@ -615,7 +615,7 @@ await this.hostApi.chart.unregisterDataSource('home-assistant')
 
 ```ts
 interface PluginCanvasApi {
-  pushFrame(serialNumber: string, uuid: string, pngBuffer: Buffer): Promise<void>
+  pushFrame(serialNumber: string, uuid: string, frameBuffer: Buffer): Promise<void>
 }
 ```
 
@@ -625,9 +625,9 @@ interface PluginCanvasApi {
 | --- | --- |
 | `serialNumber` | 目标设备序列号，来自 `load` 事件。 |
 | `uuid` | Unit 实例 UUID，来自 `load` 事件。 |
-| `pngBuffer` | PNG 编码图像 Buffer。 |
+| `frameBuffer` | 以 Unit 声明格式编码的图像 Buffer。 |
 
-宿主会自动缩放尺寸并编码为 JPEG 发送到设备。超过每个 Unit 60fps 的帧会被丢弃。
+帧尺寸须与 Unit 的 `load` 事件一致。默认发送 baseline RGB JPEG。选择 `renderFrameFormat: 'png'` 时提交单帧 PNG，宿主在设备声明支持后原样发送，设备保留透明度。固件不支持 PNG 时，调用返回 `DEVICE_CAPABILITY_NOT_AVAILABLE`。宿主按 Unit 对帧限速。
 
 ## UI API
 

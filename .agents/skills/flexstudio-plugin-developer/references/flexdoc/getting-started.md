@@ -55,11 +55,13 @@ v2 插件模板会随项目生成一个本地 agent skill：
 - `src/backend/`
 - `src/frontend/`
 - `locales/`
-- `assets/`
+- `assets/icon.svg`
 - `.agents/skills/flexstudio-plugin-developer/`
 - `.flexstudio/plugin-docs.json`
 - `.github/workflows/publish.yml`
 - `.marketplace/README.*.md`
+
+先替换 `assets/icon.svg`，或在 `manifest.json` 中将 `icon` 改为 `mdi-rocket-launch`。也可以[指定 PNG 文件](./manifest.md#插件图标)。运行插件后，在「设置 → 插件」中查看名称左侧的图标，再点齿轮核对弹窗标题。
 
 进入插件目录后安装依赖：
 

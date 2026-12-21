@@ -131,6 +131,7 @@ interface PluginUnitDefinitionRuntime {
   functionEditorScope?: 'unit' | 'selected-function'
   hasAppearanceEditor?: boolean
   hasView?: boolean
+  renderFrameFormat?: 'jpeg' | 'png'
   layouts: PluginUnitLayoutsV1
   functions?: PluginUnitDefinitionCycledFunction[]
   slider?: PluginUnitDefinitionSliderConfig
@@ -157,6 +158,7 @@ interface PluginUnitDefinitionRuntime {
 | `functionEditorScope` | `unit` 编辑完整 Unit；`selected-function` 仅编辑选中功能的数据。范围与 `plugin.type` 无关。 |
 | `hasAppearanceEditor` | 是否提供外观编辑器页面。 |
 | `hasView` | 是否提供运行视图 iframe。 |
+| `renderFrameFormat` | `custom` 和 `canvas` Unit 的设备帧格式。默认 `jpeg`，`png` 保留透明度并要求设备支持 PNG 帧。 |
 | `visibleInLibrary` | 默认 `true`。设为 `false` 时只从库中隐藏，定义仍然被解析：已有项目里的该类型 Unit 继续加载、编辑，并可作为 `convertUnit` 的目标。用于淘汰库入口而不破坏旧项目。 |
 | `layouts` | 必填默认布局和可选的精确设备型号布局，见下文。 |
 | `functions` | `cycled` Unit 的固定函数列表。 |
@@ -308,7 +310,7 @@ this.createUnitTemplate({
 
 ### canvas
 
-`canvas` 不使用前端运行视图，也不能提供外观编辑器。插件后端在设备 Unit 加载后，通过 `hostApi.canvas.pushFrame()` 推送 PNG 帧，由宿主编码后发送到设备。
+`canvas` 不使用前端运行视图，也不能提供外观编辑器。插件后端在设备 Unit 加载后，通过 `hostApi.canvas.pushFrame()` 推送尺寸与加载事件一致的帧，由宿主原样发送到设备。按 Unit 的 `renderFrameFormat` 提交 baseline RGB JPEG 或单帧 PNG。
 
 适合：
 
@@ -497,6 +499,7 @@ layouts: {
 
 每份布局支持：
 
+- `minWidth?: number` 指定当前设备允许的最小宽度，以格为单位，取 1 到 32 的整数。例如行情 Canvas 可以在 Flexbar 上设为 2，在 Flow2 Pro 上设为 1。新建、拖动调整尺寸和跨设备转换均使用此限制。
 - `appearance?: PluginAppearanceOverride`：复用原生外观覆盖类型。按 `identifier` 匹配现有元素；新增槽位必须提供完整 Element。跨设备使用相同标识，避免按数组位置或标题匹配。Chart 每份布局都必须提供完整外观。
 - `buttonGroup?: { displayMode?, fontSize?, iconSize?, showHeader? }`：仅 Button Group，按钮列表、业务数据和状态仍放在顶层 `buttonGroup`。
 - `presentation?: Record<string, unknown>`：仅 Custom/Canvas，写入已有 Unit data，供插件现有绘制接口消费。只声明排版字段，实体绑定等业务字段放在 `defaultData`。
@@ -910,7 +913,7 @@ setUnitState 给 label/value-label 的动态文字和图标应用固定语义色
 文字优先使用 `builtin:font:puhuiti` 或 `builtin:font:consola`。这两个引用直接复用设备内置字体，不生成字体子集，也不随项目重复传输字体文件。预览使用相同字体和原生渲染规则。自定义字体仍通过项目资源和子集部署；不会仅凭字体名称替换。`chart-text` 和 `status-count` 的文字背景应为透明、无边框，Unit 的底色和轮廓放在 `appearance.background`，不要把 Unit surface 复制到文字元素。
 
 - 每份布局必须提供 `appearance`，并绑定 `plugin:<pluginUUID>:<sourceId>:<entryKey>` 数据源。不要声明 iframe `hasView` 或 `hasAppearanceEditor`，也不要附加 canvas/functions、slider、label 或 button-group 运行时配置。
-- 使用已有 `chart` 权限、`registerChartDataSource`、`publishChartEntries`。不新增图片推送协议。设备通过现有 load/unload 和 rawEvent（touch、long-pressed）通知插件。
+- 使用已有 `chart` 权限、`registerChartDataSource`、`publishChartEntries`。设备通过现有 load/unload 通知插件。图表用于显示数据，点触和长按不会触发动作或按键反馈，从图表上滑动仍可翻页。
 - `layouts.default.preferredSize: {width: 3, height: 1}` 指定默认格数，设备专用值放在对应的 `layouts.devices[model]` 中。添加和显式跨设备 Page 转换共用该偏好；普通加载不会改变已保存布局。
 - 多实例数据源可在元素 `dataSourceKey` 或 line `sources[].key` 中使用 `{unitUUID}`，Studio、设备和字体收集均按当前 Unit UUID 解析。共享指标不必按设备 load 才发布，这样新建 Unit 在编辑器中也能显示真实数据。
 - gauge 可声明 `style.thresholds: [{max: 5, color: '#EF5350'}, {max: 20, color: '#FFB74D'}]`，按满足 displayValue <= max 的最小 max 选色，其他数值使用 style.color；最多 8 条。与内置 Chart 共用语义。
@@ -933,6 +936,11 @@ setUnitState 给 label/value-label 的动态文字和图标应用固定语义色
 
 完整示例：FlexPluginFullTest 的 Status Count Probe；实际产品示例：Codex Agent status 的运行中、已完成、待处理三行。
 
-### Chart 圆环的一致性
+### Gauge 形状与渲染
 
-`chart-gauge` 与内置 Chart 共用渲染器。上位机和固件的圆环几何由工作区 `contracts/chart-render/v1/ring.json` 统一生成：按设备像素在元素内居中、等宽圆头线条、135° 起始角及 270° 扫角，背景透明度为 64/255。不依赖 SVG 私有轮廓或 LVGL 主题默认样式。此变更不增加插件配置字段；插件继续提供已有的几何、颜色、阈值和数据绑定。要得到一致的预览和实机效果，需要同时更新宿主与固件。
+`chart-gauge` 与内置 Chart 共用渲染器。`style.shape` 省略或设为 `ring` 时，圆环按设备像素居中，使用等宽圆头线条、135° 起始角和 270° 扫角。设为 `horizontal` 时，圆角轨道占满元素宽度，垂直居中，高度取元素宽和高的较小值，填充从左向右增长。两种形状的轨道透明度均为 64/255，填充与轨道使用相同的阈值颜色。零值显示轨道，满值填满轨道。
+
+- 对于圆环，`style.startDegrees`、`style.sweepDegrees` 分别接受 0–359 和 1–360 的整数。0° 对应圆的右端，顺时针增加。
+- `style.strokePercent` 接受 1–100 的整数，以圆环直径为基准设置线宽。
+- `chart-gauge` 和 `chart-text` 支持 `data.hideWhenUnavailable: true`，在绑定数据不可用时隐藏该元素。可将多个绑定互斥的弧段或文字元素放在相同位置。
+- `chart-text` 通过 `style.textAlign` 支持在元素矩形内左对齐、居中和右对齐。省略时居中。

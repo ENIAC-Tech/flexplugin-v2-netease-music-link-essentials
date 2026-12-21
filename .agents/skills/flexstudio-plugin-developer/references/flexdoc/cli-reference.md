@@ -66,7 +66,7 @@ v2 (recommended: TypeScript + FlexSDK2, does not support flexbar v1)
 
 - TypeScript 后端。
 - Vue 3 前端。
-- `manifest.json`。
+- `manifest.json` 和可替换的插件图标 `assets/icon.svg`。
 - 构建、开发、打包 npm scripts。
 - GitHub Release 发布 workflow。
 - 市场 README 模板。
@@ -224,6 +224,7 @@ flexcli plugin-v2 validate --definitions ./dist/definitions.json --skip-manifest
 校验内容包括：
 
 - `manifest.json` 结构。
+- 可选的 [`icon`](./manifest.md#插件图标) 格式。声明图片时，`validate` 和 `build` 检查源码目录中的文件，`pack` 检查构建目录中的文件，包括路径大小写和 1 MiB 大小上限。
 - `schemaVersion`、UUID、entry、权限、平台等字段。
 - definitions schema。
 - `standard`、`custom`、`canvas` Unit 规则。

@@ -2,6 +2,12 @@
 
 本页按开发阶段整理常见问题。优先使用 `flexcli plugin-v2 validate`、`plugin-v2 dev`、`plugin-v2 logs` 和 `plugin-v2 diagnostics` 定位问题。
 
+## 设置列表只显示默认拼图
+
+1. 检查 `manifest.json` 顶层的 [`icon`](./manifest.md#插件图标)。可以先试 `mdi-rocket-launch`。修改 Unit 的 `icon` 只影响该 Unit。
+2. 运行 `flexcli plugin-v2 validate`。图片需要放在 `assets/` 下，路径大小写要匹配。检查图片能否单独打开，SVG 需包含自己的图形资源。
+3. 重新构建，确认 `dist/manifest.json` 中的路径能找到 `dist/assets/` 下的文件。市场显示的是已发布版本的图标。
+
 ## Dependency State Channel
 
 - `lacks permission 'pluginApi'`：Provider 注册/发布或 Consumer 订阅的 manifest 缺少 `pluginApi`；分别在使用这些方法的插件中声明权限。
@@ -323,7 +329,7 @@ await backendRpc('lookupUser', ['42'])
 
 - Unit 已从设备卸载。
 - 设备已断开。
-- 推送的不是 PNG Buffer。
+- 推送的帧格式与 Unit 的 `renderFrameFormat` 不一致，或设备固件尚不支持 PNG 帧。
 - 渲染循环没有在 unload 时停止。
 - 推帧频率过高。
 
